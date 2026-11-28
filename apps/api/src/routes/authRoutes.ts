@@ -29,7 +29,7 @@ const rateLimits = new Map<string, { count: number; resetAt: number }>();
 const walletChallenges = new Map<string, { address: string; origin: string; message: string; expiresAt: number }>();
 const dummyPasswordHash = bcrypt.hashSync(randomBytes(24).toString("hex"), 12);
 
-function asyncRoute(handler: (request: Request, response: Response) => Promise<void>): RequestHandler {
+function asyncRoute(handler: (request: Request, response: Response) => Promise<unknown>): RequestHandler {
   return (request, response, next) => {
     void handler(request, response).catch(next);
   };
