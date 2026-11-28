@@ -82,12 +82,17 @@ app.get("/health", (req, res) => {
 app.get("/api/network/features", async (req, res, next) => {
   try {
     const address = typeof req.query.address === "string" ? req.query.address.trim() : undefined;
+    const chainId = req.query.chainId === undefined ? 9800 : Number(req.query.chainId);
+    if (chainId !== 9800 && chainId !== 9801) {
+      res.status(400).json({ error: "Unsupported QoreChain network. Use chain ID 9800 or 9801." });
+      return;
+    }
     if (address && !/^qor1[0-9a-z]{20,80}$/.test(address)) {
       res.status(400).json({ error: "Enter a valid QoreChain native address (qor1…)." });
       return;
     }
     res.setHeader("Cache-Control", "no-store");
-    res.json(await getNetworkFeatures(address));
+    res.json(await getNetworkFeatures(address, chainId));
   } catch (error) {
     next(error);
   }

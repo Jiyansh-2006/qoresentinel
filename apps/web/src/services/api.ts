@@ -246,8 +246,10 @@ export const api = {
     return res.json();
   },
 
-  getNetworkFeatures: async (address?: string) => {
-    const query = address ? `?address=${encodeURIComponent(address)}` : "";
+  getNetworkFeatures: async (address?: string, chainId = 9800) => {
+    const params = new URLSearchParams({ chainId: String(chainId) });
+    if (address) params.set("address", address);
+    const query = `?${params.toString()}`;
     const res = await fetch(`${API_BASE}/network/features${query}`, { cache: "no-store" });
     const payload = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(payload.error || "Failed to inspect QoreChain network features.");

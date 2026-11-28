@@ -32,7 +32,7 @@ const stateClass: Record<Stack["state"], string> = {
 };
 
 export const EcosystemPage: React.FC = () => {
-  const { nativeAddress } = useWallet();
+  const { nativeAddress, nativeChainId } = useWallet();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All integrations");
   const [copied, setCopied] = useState("");
@@ -103,7 +103,7 @@ export const EcosystemPage: React.FC = () => {
 
       <section className="space-y-3">
         <div><h2 className="flex items-center gap-2 text-lg font-bold text-white"><ShieldCheck className="h-5 w-5 text-cyan-300" /> Network feature monitor</h2><p className="mt-1 text-xs text-slate-400">Read-only testnet checks and feature readiness. Wallet transactions, deployments, staking, and relaying still require explicit setup and approval.</p></div>
-        <NetworkFeatureStatus nativeAddress={nativeAddress} />
+        <NetworkFeatureStatus nativeAddress={nativeAddress} chainId={nativeChainId} />
       </section>
 
       <CrossVmCall />

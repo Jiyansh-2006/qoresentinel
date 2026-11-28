@@ -31,8 +31,10 @@ QoreX native wallet registration is initiated by the wallet when the user approv
 
 ## Networks and boundaries
 
-- EVM grant transactions target QoreChain Diana Testnet (`9800`) and use the configured EVM RPC.
-- The SVM integration only reads a confirmed slot because public SVM transaction submission is disabled.
+- The wallet network selector and Network Features panel support QoreChain Diana Testnet (`9800`) and Vladi Mainnet (`9801`); the panel probes the selected network's REST and EVM endpoints. Mainnet endpoint overrides are `QORECHAIN_MAINNET_REST` and `QORECHAIN_MAINNET_EVM_RPC`.
+- EVM grant execution remains configured for Diana Testnet (`9800`); mainnet wallet connectivity does not automatically move grant payouts to mainnet.
+- The SVM integration has testnet and mainnet read-only endpoints and only reads a confirmed slot because public SVM transaction submission is disabled.
+- QORel and sidechain/paychain remain separately operated services. Their optional status URLs show endpoint reachability only, not a live relay or deployed sidechain.
 - QoreX transfers still require the connected user's explicit wallet approval.
 - The scaffold command generates a separate starter project; it does not overwrite QoreSentinel.
 

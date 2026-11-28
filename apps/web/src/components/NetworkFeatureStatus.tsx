@@ -8,13 +8,13 @@ const stateStyle = (state: string) => {
   if (["verified", "enabled", "active", "available", "registry-available", "pools-found", "channels-found", "project-integration", "external-tool", "network-ready", "registered-or-queryable", "network-visible", "configured", "approved-targets-found", "wallet-login-enabled"].includes(state)) {
     return "border-emerald-500/20 bg-emerald-500/5 text-emerald-300";
   }
-  if (["needs-account", "manual-setup", "reference", "no-pools", "no-channels", "not-registered", "operator-setup", "no-approved-targets", "paused", "inactive"].includes(state)) {
+  if (["needs-account", "manual-setup", "reference", "no-pools", "no-channels", "not-registered", "operator-setup", "no-approved-targets", "paused", "inactive", "testnet-only"].includes(state)) {
     return "border-amber-500/20 bg-amber-500/5 text-amber-300";
   }
   return "border-rose-500/20 bg-rose-500/5 text-rose-300";
 };
 
-export const NetworkFeatureStatus: React.FC<{ nativeAddress?: string | null }> = ({ nativeAddress }) => {
+export const NetworkFeatureStatus: React.FC<{ nativeAddress?: string | null; chainId?: number }> = ({ nativeAddress, chainId = 9800 }) => {
   const [report, setReport] = useState<FeatureReport | null>(null);
   const [address, setAddress] = useState(nativeAddress || "");
   const [loading, setLoading] = useState(false);
@@ -26,7 +26,7 @@ export const NetworkFeatureStatus: React.FC<{ nativeAddress?: string | null }> =
     setLoading(true);
     setError("");
     try {
-      setReport(await api.getNetworkFeatures(address.trim() || undefined));
+      setReport(await api.getNetworkFeatures(address.trim() || undefined, chainId));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load network feature status.");
     } finally {
@@ -34,14 +34,14 @@ export const NetworkFeatureStatus: React.FC<{ nativeAddress?: string | null }> =
     }
   };
 
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => { void refresh(); }, [chainId]);
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-5">
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-bold text-white"><Activity className="h-5 w-5 text-cyan-400" /> QoreChain Network Features</h2>
-          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-400">Live, read-only checks against Diana Testnet plus clear setup notes for features that need a separate service, deployment, or wallet signature. A reachable endpoint alone does not mean a transaction or contract is deployed.</p>
+          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-400">Live, read-only checks against the selected QoreChain network plus clear setup notes for features that need a separate service, deployment, or wallet signature. A reachable endpoint alone does not mean a transaction or contract is deployed.</p>
         </div>
         <button onClick={() => void refresh()} disabled={loading} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs font-medium text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50">
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh checks
