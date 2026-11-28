@@ -7,7 +7,7 @@ import { hashEvidence, getAgentPqcPublicKey } from '../crypto/pqc.js';
 import { runReview } from '../agents/orchestrator.js';
 import { logActivity } from '../services/activity.js';
 import { executeApprovedApplication } from '../services/execution.js';
-import { networkHealth, getWindowStatus, openAgentWindow, configureSessionSpendingRule } from '../chain/qorechain.js';
+import { networkHealth, getWindowStatus } from '../chain/qorechain.js';
 
 export const api = Router();
 const applicationSchema = z.object({
@@ -51,6 +51,3 @@ api.get('/activity', (_req,res) => res.json(getActivity(50)));
 api.get('/crypto/agent', (_req,res) => res.json({ algorithm: 'ML-DSA-87 / FIPS 204', publicKey: getAgentPqcPublicKey(), keyPersistence: 'process-local demo key; configure a protected signer before production' }));
 api.get('/chain/status', async (_req,res) => { try { res.json(await networkHealth()); } catch(e) { res.status(503).json({ error: String(e) }); } });
 api.get('/chain/window/:address', async (req,res) => { try { res.json(await getWindowStatus(req.params.address)); } catch(e) { res.status(503).json({ error: e instanceof Error ? e.message : 'Unable to read window' }); } });
-api.post('/chain/window/open', async (_req,res) => { try { res.json(await openAgentWindow()); } catch(e) { res.status(400).json({ error: e instanceof Error ? e.message : 'Unable to open window' }); } });
-
-api.post('/chain/spending-rules/configure', async (_req,res) => { try { res.json(await configureSessionSpendingRule()); } catch(e) { res.status(400).json({ error: e instanceof Error ? e.message : 'Unable to configure spending rule' }); } });

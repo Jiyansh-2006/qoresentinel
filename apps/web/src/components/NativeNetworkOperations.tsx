@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { ArrowLeftRight, LoaderCircle } from "lucide-react";
-import { msg, qorechainRegistry } from "@qorechain/sdk";
+import { msg, openEvmWindowMsg, qorechainRegistry } from "@qorechain/sdk";
 import { useWallet } from "../context/WalletContext.js";
 import { broadcastQoreNativeMessage } from "../services/walletTransactions.js";
 
-type Operation = "amm" | "ibc" | "delegate" | "tier-lock" | "tier-claim" | "sidechain" | "paychain" | "rollup" | "light-register" | "light-heartbeat" | "light-claim";
+type Operation = "amm" | "ibc" | "delegate" | "tier-lock" | "tier-claim" | "sidechain" | "paychain" | "rollup" | "light-register" | "light-heartbeat" | "light-claim" | "evm-window-open" | "evm-window-close" | "spending-rule";
 type Field = { key: string; label: string; placeholder: string; type?: string; defaultValue?: string };
 const choices: Array<{ id: Operation; label: string; note: string; fields: Field[] }> = [
   { id: "amm", label: "AMM exact-in swap", note: "Uses base-unit amounts. Verify pool, output denom, and minimum output against the pool before signing.", fields: [{ key: "poolId", label: "Pool ID", placeholder: "1" }, { key: "tokenInDenom", label: "Input denom", placeholder: "uqor" }, { key: "amount", label: "Input amount (base units)", placeholder: "1000000" }, { key: "denomOut", label: "Output denom", placeholder: "factory/…/fUSD" }, { key: "minOut", label: "Minimum output (base units)", placeholder: "1" }] },
@@ -18,6 +18,9 @@ const choices: Array<{ id: Operation; label: string; note: string; fields: Field
   { id: "light-register", label: "Register light node", note: "Requires an eligible lightnode_operator license. Registration alone does not run a node or earn rewards.", fields: [{ key: "nodeType", label: "Node type", placeholder: "sx or ux", defaultValue: "sx" }, { key: "version", label: "Light-node version", placeholder: "3.1.14" }, { key: "capabilities", label: "Capabilities (comma separated)", placeholder: "headers,proofs", defaultValue: "headers,proofs" }] },
   { id: "light-heartbeat", label: "Light-node heartbeat", note: "Use only after the separately operated node is online and synced.", fields: [] },
   { id: "light-claim", label: "Claim light-node rewards", note: "Requires an active registered node and eligible rewards.", fields: [] },
+  { id: "evm-window-open", label: "Open scoped EVM window", note: "Opening replaces the current window. Value is in uqor and includes transfer value plus maximum transaction fees. Limit it to explicit contract addresses.", fields: [{ key: "blocks", label: "Window length (blocks)", placeholder: "1200", defaultValue: "1200" }, { key: "maxTxs", label: "Maximum transactions", placeholder: "5", defaultValue: "5" }, { key: "maxValue", label: "Maximum total outflow (uqor)", placeholder: "5000000", defaultValue: "5000000" }, { key: "allowedTargets", label: "Allowed EVM targets (comma separated)", placeholder: "0x…" }] },
+  { id: "evm-window-close", label: "Close EVM window", note: "Closes the current EVM authorization window immediately for this account.", fields: [] },
+  { id: "spending-rule", label: "Set smart-account spending rule", note: "Replaces this account's spending-rule list with one uqor rule. Per-transaction and daily amounts use base units.", fields: [{ key: "perTxLimit", label: "Per-transaction limit (uqor)", placeholder: "500000" }, { key: "dailyLimit", label: "Daily limit (uqor)", placeholder: "2000000" }] },
 ];
 
 function positiveInteger(value: string, label: string): string {
@@ -69,8 +72,20 @@ export const NativeNetworkOperations: React.FC = () => {
         message = msg.lightnode.registerLightNode({ operator: nativeAddress, nodeType: value("nodeType"), version: value("version"), capabilities });
       } else if (operation === "light-heartbeat") {
         message = msg.lightnode.heartbeat({ operator: nativeAddress });
-      } else {
+      } else if (operation === "light-claim") {
         message = msg.lightnode.claimLightNodeRewards({ operator: nativeAddress });
+      } else if (operation === "evm-window-open") {
+        const blocks = Number(value("blocks"));
+        const maxTxs = Number(value("maxTxs"));
+        if (!Number.isSafeInteger(blocks) || blocks < 1 || blocks > 17280) throw new Error("Window length must be between 1 and 17,280 blocks.");
+        if (!Number.isSafeInteger(maxTxs) || maxTxs < 1 || maxTxs > 1000) throw new Error("Transaction limit must be between 1 and 1,000.");
+        const targets = value("allowedTargets").split(",").map((entry) => entry.trim()).filter(Boolean);
+        if (!targets.length || targets.some((entry) => !/^0x[0-9a-fA-F]{40}$/.test(entry))) throw new Error("Enter at least one valid 0x EVM target address to scope this window.");
+        message = openEvmWindowMsg({ sender: nativeAddress, blocks, maxTxs, maxValue: positiveInteger(value("maxValue"), "Window value"), allowedTargets: targets });
+      } else if (operation === "evm-window-close") {
+        message = msg.pqc.closeEvmWindow({ sender: nativeAddress });
+      } else if (operation === "spending-rule") {
+        message = msg.abstractaccount.updateSpendingRules({ owner: nativeAddress, accountAddress: nativeAddress, rules: [{ id: "qoresentinel-user-limit", perTxLimit: positiveInteger(value("perTxLimit"), "Per-transaction limit"), dailyLimit: positiveInteger(value("dailyLimit"), "Daily limit"), allowedDenoms: ["uqor"], enabled: true, allowedEvmCalls: [], denomLimits: [] }] });
       }
       if (!message.typeUrl) throw new Error("The QoreChain SDK returned an invalid transaction message.");
       const encoded = qorechainRegistry().encodeAsAny(message);

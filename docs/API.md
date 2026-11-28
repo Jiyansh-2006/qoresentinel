@@ -91,7 +91,7 @@ Live event stream subscribed to by the frontend dashboard. Emits `agent_event` a
 Returns PQC registration status, active ML-DSA-87 public key fingerprint, authenticator spending rules, and EVM authorization window status.
 
 ### `POST /api/security/authorise`
-Opens or extends the scoped EVM authorization window (`durationSeconds`).
+Authorizes a local QoreSentinel agent session (`durationSeconds`). This does not open a QoreChain on-chain EVM window. To open or close an on-chain scoped window, use Ecosystem → Native Network Operations and approve the transaction in QoreX.
 
 ### `POST /api/security/revoke`
 Immediately revokes the agent session authenticator, halting all smart contract payouts.

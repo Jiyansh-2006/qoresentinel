@@ -15,9 +15,9 @@ QoreSentinel is TypeScript-first. The QoreChain additions are wired into the exi
 
 The login page supports QoreX wallet sign-in. The API issues a one-time five-minute challenge bound to the requesting allowed origin, wallet address, and selected Diana/Vladi chain ID. It verifies the EIP-191 signature server-side, consumes the nonce before verification completes, and creates an HttpOnly session for the wallet account. The signed message says it does not authorize a transaction. Set `APP_ORIGINS` to the exact deployed web origins.
 
-The Ecosystem page submits EVM-to-Native calls through the Diana bridge precompile using the connected QoreX wallet. Calls are restricted to Diana Testnet, reviewed in the wallet, and subject to the chain's governance allowlist.
+The Ecosystem page submits EVM-to-Native calls through the Diana bridge precompile using the connected QoreX wallet. It also opens/closes scoped EVM windows and configures account spending rules through QoreX native signing. Calls are restricted to Diana Testnet, reviewed in the wallet, and subject to the chain's governance allowlist.
 
-The Native Network Operations panel composes AMM swaps, IBC transfers, staking and staking-tier messages, sidechain/paychain registration, RDK rollup creation, and light-node registration/heartbeat/reward claims with `@qorechain/sdk`. QoreX adds the native hybrid signature and broadcasts only after the user approves. These messages can still fail chain-side validation (for example, a missing light-node license, unavailable module, closed channel, or insufficient stake); IBC packet delivery also needs an independently operated QORel relayer.
+The Native Network Operations panel composes AMM swaps, IBC transfers, staking and staking-tier messages, sidechain/paychain registration, RDK rollup creation, light-node registration/heartbeat/reward claims, scoped EVM-window open/close, and smart-account spending-rule updates with `@qorechain/sdk`. QoreX adds the native hybrid signature and broadcasts only after the user approves. These messages can still fail chain-side validation (for example, a missing light-node license, unavailable module, closed channel, or insufficient stake); IBC packet delivery also needs an independently operated QORel relayer.
 
 ## Solidity PQC verification
 
@@ -25,7 +25,7 @@ The Native Network Operations panel composes AMM swaps, IBC transfers, staking a
 
 ## PQC key registration
 
-When the API opens its scoped EVM window, it checks whether the derived account's ML-DSA-87 key is registered. If not, it verifies that Diana Testnet supports proof-of-possession registration, creates and locally validates the proof, submits the registration with the classical Qore signer, then checks that the chain reports both registration and proof. It stops if the network cannot confirm these conditions.
+PQC registration is performed by QoreX as part of an explicitly approved native wallet transaction. The app reads account registration and possession-proof status from Diana Testnet; it does not need to hold a wallet recovery phrase to open an EVM window or set spending rules.
 
 QoreX native wallet registration is initiated by the wallet when the user approves a native transaction. The Security page reports the connected account's on-chain registration and proof status. No wallet action or paid on-chain transaction is performed just by loading the page.
 
