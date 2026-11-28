@@ -87,7 +87,7 @@ export const NativeNetworkOperations: React.FC = () => {
       } else if (operation === "spending-rule") {
         message = msg.abstractaccount.updateSpendingRules({ owner: nativeAddress, accountAddress: nativeAddress, rules: [{ id: "qoresentinel-user-limit", perTxLimit: positiveInteger(value("perTxLimit"), "Per-transaction limit"), dailyLimit: positiveInteger(value("dailyLimit"), "Daily limit"), allowedDenoms: ["uqor"], enabled: true, allowedEvmCalls: [], denomLimits: [] }] });
       }
-      if (!message.typeUrl) throw new Error("The QoreChain SDK returned an invalid transaction message.");
+      if (!message || !message.typeUrl) throw new Error("The QoreChain SDK returned an invalid transaction message.");
       const encoded = qorechainRegistry().encodeAsAny(message);
       const result = await broadcastQoreNativeMessage(nativeChainId, nativeAddress, encoded);
       setTxHash(result.txHash);
