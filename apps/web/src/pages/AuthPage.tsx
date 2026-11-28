@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ShieldCheck } from "lucide-react";
+import { KeyRound, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext.js";
+import { api } from "../services/api.js";
+import { connectQoreXWallet } from "../services/walletTransactions.js";
 
 type FieldName =
   | "fullName"
@@ -43,13 +45,35 @@ const fieldClass = "w-full rounded-lg border border-slate-700 bg-slate-950 px-3 
 export const AuthPage: React.FC = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { login, register, error: sessionError } = useAuth();
+  const { login, loginWithQoreChain, register, error: sessionError } = useAuth();
   const isRegister = pathname.startsWith("/register");
   const role = pathname.endsWith("/admin") ? "ADMIN" : "STUDENT";
   const [values, setValues] = useState<Partial<Record<FieldName, string>>>({});
   const [rememberMe, setRememberMe] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleQoreChainSignIn = async () => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const provider = await connectQoreXWallet();
+      const accounts = await provider.request({ method: "eth_accounts" }) as string[];
+      const address = accounts?.[0];
+      if (!address) throw new Error("QoreX did not provide an EVM account.");
+      const rawChainId = await provider.request({ method: "eth_chainId" }) as string;
+      const chainId = Number.parseInt(rawChainId, 16);
+      if (chainId !== 9800 && chainId !== 9801) throw new Error("Switch QoreX to QoreChain Diana Testnet (9800) or Mainnet (9801) before signing in.");
+      const challenge = await api.getQoreChainSignInChallenge(address, chainId);
+      const signature = await provider.request({ method: "personal_sign", params: [challenge.message, address] }) as string;
+      await loginWithQoreChain(address, challenge.nonce, signature);
+      navigate("/dashboard", { replace: true });
+    } catch (signInError) {
+      setError(signInError instanceof Error ? signInError.message : "QoreChain sign-in failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const update = (name: FieldName, value: string) => setValues((current) => ({ ...current, [name]: value }));
 
@@ -87,7 +111,7 @@ export const AuthPage: React.FC = () => {
           <div>
             <h1 className="text-xl font-bold text-white">{isRegister ? "Create your account" : "Sign in to QoreSentinel"}</h1>
             <p className="mt-1 text-xs text-slate-400">
-              {isRegister ? "Your account is separate from your QoreX wallet." : "Use your registered email and password."}
+              {isRegister ? "Your account is separate from your QoreX wallet." : "Use your email and password, or sign in with QoreChain."}
             </p>
           </div>
         </div>
@@ -203,6 +227,15 @@ export const AuthPage: React.FC = () => {
             {submitting ? "Please wait..." : isRegister ? "Create account" : "Sign in"}
           </button>
         </form>
+
+        {!isRegister && (
+          <div className="mt-5 border-t border-slate-800 pt-5">
+            <button type="button" onClick={() => void handleQoreChainSignIn()} disabled={submitting} className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-500/20 disabled:cursor-wait disabled:opacity-50">
+              <KeyRound className="h-4 w-4" /> Sign in with QoreChain
+            </button>
+            <p className="mt-2 text-center text-[11px] text-slate-500">Your wallet signs a short-lived login challenge. It does not authorize a transaction.</p>
+          </div>
+        )}
 
         <p className="mt-5 text-center text-xs text-slate-400">
           {isRegister ? "Already registered?" : "Need an account?"}{" "}

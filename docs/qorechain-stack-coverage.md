@@ -28,9 +28,14 @@ This is a mapping of the technologies shown in the QoreChain screenshots to proj
 - The API uses the QoreChain SDK and EVM chain adapter for account/PQC operations and scoped grant transactions.
 - The Security page reads QoreX native account PQC registration/proof status and checks the SVM endpoint's confirmed slot.
 - Native transfer UI displays the hybrid-signature result returned by QoreX.
+- Sign-in supports a one-time QoreChain wallet challenge bound to origin, address, and chain, with server-side signature verification and an HttpOnly session.
+- Ecosystem includes an EVM-to-Native call form for the Diana bridge precompile. The wallet explicitly reviews and signs; the chain still enforces the governance allowlist.
+- Ecosystem includes QoreX-approved native transactions for AMM swaps, IBC transfers, staking and tier locks, sidechain/paychain registration, RDK rollup creation, and light-node lifecycle messages. These are transaction builders, not proof that external operators, channels, licences, or chain modules are active.
+- Solidity includes QoreChain PQC verification and key-status interfaces plus a helper that rejects inactive precompiles with empty return data.
 - Backend registration creates and locally verifies a proof of possession, broadcasts the key registration, then requires the network to confirm registration and the proof before opening an EVM window.
-- The Security page includes a read-only Network Features panel backed by `GET /api/network/features`. It queries Diana Testnet for PQC protocol features, smart-account configuration, RDK/Cross-VM/staking parameters, AMM pools, IBC channels, ERC-20 token pairs, EVM chain ID, and connected-account PQC/EVM-window/QoreSeal status.
-- The panel deliberately labels setup-only or externally operated features (light nodes, Native contracts, sidechains, QORel, MCP/CLI, and QoreScan) instead of reporting them as deployed. It never submits transactions or starts a relayer.
+- The Security and Ecosystem pages include a read-only Network Features panel backed by `GET /api/network/features`. It queries Diana Testnet for PQC protocol features, smart-account configuration, RDK/Cross-VM/staking parameters, AMM pools, IBC channels, ERC-20 token pairs, EVM chain ID and active precompiles, connected-account PQC/EVM-window/QoreSeal status, light-node statistics and license holders, and the Cross-VM circuit breaker and approved Native targets.
+- `QOREL_STATUS_URL` and `QORE_SIDECHAIN_STATUS_URL` optionally connect read-only status endpoints for separately operated QORel and sidechain/paychain services. They are not relay credentials or deployment automation.
+- The panel identifies endpoints and registries it can query. AMM swaps, IBC packet relaying, staking transactions, deploying/registering nodes, governance approval, rollup creation, and production encryption key management still require their respective wallet, operator, governance, or key-management workflows. It never submits transactions or starts a relayer.
 
 ## Running and claiming support
 

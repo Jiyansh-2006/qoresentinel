@@ -436,6 +436,33 @@ export async function getQoreXNativeAddress(
   }
 }
 
+/** Submit a single SDK-composed native message through QoreX's hybrid signing flow. */
+export async function broadcastQoreNativeMessage(
+  evmChainId: number,
+  expectedSender: string,
+  message: { typeUrl: string; value: Uint8Array },
+  gasLimit = 800_000
+) {
+  const network = getQoreChainNetwork(evmChainId);
+  if (!network) throw new Error("Select Diana Testnet (9800) or QoreChain Mainnet (9801) first.");
+  const nativeProvider = getQorexNative();
+  if (!nativeProvider?.enable || !nativeProvider.getKey || !hasCapability(nativeProvider, "signAndBroadcast")) {
+    throw new Error("QoreX native transaction signing is unavailable. Update QoreX and connect its native account.");
+  }
+  await nativeProvider.enable(network.chainId);
+  const account = await nativeProvider.getKey(network.chainId);
+  const sender = validateQoreXNativeAddress(account?.bech32Address);
+  if (sender.toLowerCase() !== expectedSender.toLowerCase()) throw new Error("The active QoreX native account changed. Reconnect and review the transaction again.");
+  const result = await qorexSignAndBroadcast({
+    chainId: network.chainId,
+    messages: [{ typeUrl: message.typeUrl, value: message.value }],
+    memo: "QoreSentinel network operation",
+    gasLimit,
+  }, { native: nativeProvider });
+  if (result.code !== 0) throw new Error(`QoreX transaction failed (code ${result.code}, tx ${result.txHash}).`);
+  return result;
+}
+
 // --------------------------------------------------
 // NETWORK MANAGEMENT
 // --------------------------------------------------

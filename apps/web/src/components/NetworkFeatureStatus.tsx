@@ -5,10 +5,10 @@ import { api } from "../services/api.js";
 type FeatureReport = Awaited<ReturnType<typeof api.getNetworkFeatures>>;
 
 const stateStyle = (state: string) => {
-  if (["verified", "enabled", "active", "available", "registry-available", "pools-found", "channels-found", "project-integration", "external-tool", "network-ready", "registered-or-queryable"].includes(state)) {
+  if (["verified", "enabled", "active", "available", "registry-available", "pools-found", "channels-found", "project-integration", "external-tool", "network-ready", "registered-or-queryable", "network-visible", "configured", "approved-targets-found", "wallet-login-enabled"].includes(state)) {
     return "border-emerald-500/20 bg-emerald-500/5 text-emerald-300";
   }
-  if (["needs-account", "manual-setup", "reference", "no-pools", "no-channels", "not-registered"].includes(state)) {
+  if (["needs-account", "manual-setup", "reference", "no-pools", "no-channels", "not-registered", "operator-setup", "no-approved-targets", "paused", "inactive"].includes(state)) {
     return "border-amber-500/20 bg-amber-500/5 text-amber-300";
   }
   return "border-rose-500/20 bg-rose-500/5 text-rose-300";

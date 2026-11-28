@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type RequestHandler, type Response } from "express";
 import bcrypt from "bcryptjs";
+import { getAddress, verifyMessage } from "ethers";
 import { z } from "zod";
 import { QORECHAIN_DIANA_CONFIG } from "@qoresentinel/shared";
 import { PQCService } from "../services/pqcService.js";
@@ -25,6 +26,7 @@ const SESSION_HOURS = 8;
 const REMEMBER_DAYS = 30;
 const LOGIN_WINDOW_MS = 15 * 60_000;
 const rateLimits = new Map<string, { count: number; resetAt: number }>();
+const walletChallenges = new Map<string, { address: string; origin: string; message: string; expiresAt: number }>();
 const dummyPasswordHash = bcrypt.hashSync(randomBytes(24).toString("hex"), 12);
 
 function asyncRoute(handler: (request: Request, response: Response) => Promise<void>): RequestHandler {
@@ -252,6 +254,76 @@ authRouter.post("/login", requireSameOrigin, asyncRoute(async (request: Request,
   pruneAuthSessions(Date.now());
   saveAuthSession(hashSessionToken(token), account.id, Date.now() + maxAgeSeconds * 1000, new Date().toISOString());
   setSessionCookie(response, token, maxAgeSeconds);
+  response.json({ user: serializeUser(account) });
+}));
+
+authRouter.post("/qorechain/challenge", requireSameOrigin, (request: Request, response: Response) => {
+  if (!rateLimit(request, response, 10)) return;
+  const parsed = z.object({ address: z.string().regex(/^0x[0-9a-fA-F]{40}$/), chainId: z.number().int().refine((id) => id === 9800 || id === 9801) }).safeParse(request.body);
+  if (!parsed.success) return response.status(400).json({ error: "A valid QoreChain EVM address and supported chain ID are required." });
+  const origin = request.get("origin");
+  const allowedOrigins = (process.env.APP_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173").split(",").map((item) => item.trim());
+  if (!origin || !allowedOrigins.includes(origin)) return response.status(403).json({ error: "Sign-in origin is missing or not allowed." });
+  const address = getAddress(parsed.data.address);
+  const nonce = randomBytes(24).toString("hex");
+  const issuedAt = new Date();
+  const expiresAt = new Date(issuedAt.getTime() + 5 * 60_000);
+  const message = [
+    `${new URL(origin).host} wants you to sign in with your QoreChain account:`,
+    address,
+    "",
+    "Sign in to QoreSentinel. This signature does not authorize a blockchain transaction.",
+    "",
+    `URI: ${origin}`,
+    "Version: 1",
+    `Chain ID: ${parsed.data.chainId}`,
+    `Nonce: ${nonce}`,
+    `Issued At: ${issuedAt.toISOString()}`,
+    `Expiration Time: ${expiresAt.toISOString()}`,
+  ].join("\n");
+  for (const [key, challenge] of walletChallenges) if (challenge.expiresAt <= Date.now()) walletChallenges.delete(key);
+  walletChallenges.set(nonce, { address, origin, message, expiresAt: expiresAt.getTime() });
+  response.json({ nonce, message, expiresAt: expiresAt.toISOString() });
+});
+
+authRouter.post("/qorechain/verify", requireSameOrigin, asyncRoute(async (request: Request, response: Response) => {
+  if (!rateLimit(request, response, 10)) return;
+  const parsed = z.object({ address: z.string().regex(/^0x[0-9a-fA-F]{40}$/), nonce: z.string().length(48), signature: z.string().regex(/^0x[0-9a-fA-F]{130}$/) }).safeParse(request.body);
+  if (!parsed.success) return response.status(400).json({ error: "A valid address, challenge nonce, and wallet signature are required." });
+  const challenge = walletChallenges.get(parsed.data.nonce);
+  walletChallenges.delete(parsed.data.nonce);
+  if (!challenge || challenge.expiresAt <= Date.now()) return response.status(401).json({ error: "The QoreChain sign-in challenge expired or was already used. Request a new one." });
+  if (!request.get("origin") || request.get("origin") !== challenge.origin) return response.status(403).json({ error: "QoreChain sign-in must be completed from the same origin that requested the challenge." });
+  let address: string;
+  try {
+    address = getAddress(parsed.data.address);
+    const signer = getAddress(verifyMessage(challenge.message, parsed.data.signature));
+    if (address !== challenge.address || signer !== challenge.address) return response.status(401).json({ error: "The wallet signature does not match the challenged QoreChain account." });
+  } catch {
+    return response.status(401).json({ error: "The QoreChain wallet signature is invalid." });
+  }
+  const email = `qorex-${address.toLowerCase().slice(2)}@wallet.qore`;
+  let account = getAuthAccountByEmail(email);
+  if (!account) {
+    account = {
+      id: randomUUID(), email, fullName: `QoreChain ${address.slice(0, 6)}…${address.slice(-4)}`,
+      passwordHash: await bcrypt.hash(randomBytes(32).toString("hex"), 12), role: "STUDENT",
+      profile: { walletAddress: address, authMethod: "qorechain" }, createdAt: new Date().toISOString(),
+    };
+    try {
+      createAuthAccount(account);
+    } catch (error) {
+      const racedAccount = getAuthAccountByEmail(email);
+      if (!racedAccount) throw error;
+      account = racedAccount;
+    }
+  } else if (account.profile.walletAddress?.toLowerCase() !== address.toLowerCase()) {
+    return response.status(409).json({ error: "This wallet login account is not bound to the challenged address." });
+  }
+  const token = randomBytes(32).toString("base64url");
+  pruneAuthSessions(Date.now());
+  saveAuthSession(hashSessionToken(token), account.id, Date.now() + SESSION_HOURS * 60 * 60_000, new Date().toISOString());
+  setSessionCookie(response, token, SESSION_HOURS * 60 * 60);
   response.json({ user: serializeUser(account) });
 }));
 

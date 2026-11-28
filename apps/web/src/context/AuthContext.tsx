@@ -6,6 +6,7 @@ interface AuthContextValue {
   loading: boolean;
   error: string | null;
   login: (email: string, password: string, rememberMe: boolean) => Promise<void>;
+  loginWithQoreChain: (address: string, nonce: string, signature: string) => Promise<void>;
   register: (role: "STUDENT" | "ADMIN", data: Record<string, string>) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -40,6 +41,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setError(null);
   }, []);
 
+  const loginWithQoreChain = useCallback(async (address: string, nonce: string, signature: string) => {
+    const result = await api.verifyQoreChainSignIn(address, nonce, signature);
+    setUser(result.user);
+    setError(null);
+  }, []);
+
   const register = useCallback(async (role: "STUDENT" | "ADMIN", data: Record<string, string>) => {
     const result = await api.register(role, data);
     setUser(result.user);
@@ -52,11 +59,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setError(null);
   }, []);
 
-  const value = useMemo(() => ({ user, loading, error, login, register, logout }), [
+  const value = useMemo(() => ({ user, loading, error, login, loginWithQoreChain, register, logout }), [
     user,
     loading,
     error,
     login,
+    loginWithQoreChain,
     register,
     logout,
   ]);

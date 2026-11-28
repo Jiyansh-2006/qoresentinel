@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { Activity, Check, Clipboard, Code2, ExternalLink, Search, ShieldCheck, Wrench } from "lucide-react";
 import { NetworkFeatureStatus } from "../components/NetworkFeatureStatus.js";
+import { CrossVmCall } from "../components/CrossVmCall.js";
+import { NativeNetworkOperations } from "../components/NativeNetworkOperations.js";
 import { useWallet } from "../context/WalletContext.js";
 
 type Stack = { name: string; area: string; state: "App runtime" | "Companion tool" | "Demo / reference"; summary: string; action?: string; langs: string };
@@ -103,6 +105,9 @@ export const EcosystemPage: React.FC = () => {
         <div><h2 className="flex items-center gap-2 text-lg font-bold text-white"><ShieldCheck className="h-5 w-5 text-cyan-300" /> Network feature monitor</h2><p className="mt-1 text-xs text-slate-400">Read-only testnet checks and feature readiness. Wallet transactions, deployments, staking, and relaying still require explicit setup and approval.</p></div>
         <NetworkFeatureStatus nativeAddress={nativeAddress} />
       </section>
+
+      <CrossVmCall />
+      <NativeNetworkOperations />
 
       <div className="flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-900/50 p-4 text-xs leading-relaxed text-slate-500"><Activity className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />Status labels describe how each integration is represented in this repository. They are not a guarantee that a third-party package, testnet module, bridge, contract, or external CLI is currently available.</div>
     </div>

@@ -45,6 +45,12 @@ export const api = {
       body: JSON.stringify({ email, password, rememberMe }),
     }),
 
+  getQoreChainSignInChallenge: async (address: string, chainId: number): Promise<{ nonce: string; message: string; expiresAt: string }> =>
+    authRequest("/qorechain/challenge", { method: "POST", body: JSON.stringify({ address, chainId }) }),
+
+  verifyQoreChainSignIn: async (address: string, nonce: string, signature: string): Promise<{ user: AuthUser }> =>
+    authRequest("/qorechain/verify", { method: "POST", body: JSON.stringify({ address, nonce, signature }) }),
+
   register: async (role: "STUDENT" | "ADMIN", data: Record<string, string>): Promise<{ user: AuthUser }> =>
     authRequest(`/register/${role === "ADMIN" ? "admin" : "student"}`, {
       method: "POST",
