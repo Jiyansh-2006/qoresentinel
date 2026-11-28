@@ -6,8 +6,8 @@ import "./interfaces/IQorePQC.sol";
 /// @notice Small, reusable guard around QoreChain's ML-DSA-87 EVM precompiles.
 /// @dev Deploy only on networks where governance has activated 0x0A01 and 0x0A02.
 contract PQCVerifier {
-    IQorePQC public constant PQC_VERIFY = IQorePQC(0x0000000000000000000000000000000000000A01);
-    IQorePQC public constant PQC_STATUS = IQorePQC(0x0000000000000000000000000000000000000A02);
+    IQorePQC public constant PQC_VERIFY = IQorePQC(0x0000000000000000000000000000000000000a01);
+    IQorePQC public constant PQC_STATUS = IQorePQC(0x0000000000000000000000000000000000000a02);
 
     error PrecompileUnavailable();
     error InvalidPQCSignature();
