@@ -1,10 +1,3 @@
-const NETWORKS = {
-  9800: { name: "QoreChain Diana Testnet", rest: process.env.QORECHAIN_TESTNET_REST || process.env.QORE_REST || "https://api-testnet.qore.host", evm: process.env.QORECHAIN_TESTNET_EVM_RPC || process.env.QORE_EVM_RPC || "https://evm-testnet.qore.host" },
-  9801: { name: "QoreChain Vladi Mainnet", rest: process.env.QORECHAIN_MAINNET_REST || "https://api.qore.host", evm: process.env.QORECHAIN_MAINNET_EVM_RPC || "https://evm.qore.host" },
-} as const;
-const QOREL_STATUS_URL = process.env.QOREL_STATUS_URL;
-const SIDECHAIN_STATUS_URL = process.env.QORE_SIDECHAIN_STATUS_URL;
-
 type Probe = { ok: boolean; data?: any; error?: string };
 
 async function readJson(url: string): Promise<Probe> {
@@ -58,9 +51,25 @@ export const DECLARED_NETWORK_FEATURES = [
 ];
 
 export async function getNetworkFeatures(address?: string, chainId = 9800) {
-  const network = NETWORKS[chainId as keyof typeof NETWORKS];
+  // Resolve environment configuration at request time. The API loads `.env`
+  // after static imports, so module-level reads would otherwise miss it.
+  const network = chainId === 9800
+    ? {
+        name: "QoreChain Diana Testnet",
+        rest: process.env.QORECHAIN_TESTNET_REST || process.env.QORECHAIN_REST_URL || process.env.QORE_REST || "https://api-testnet.qore.host",
+        evm: process.env.QORECHAIN_TESTNET_EVM_RPC || process.env.QORECHAIN_EVM_RPC || process.env.QORE_EVM_RPC || "https://evm-testnet.qore.host",
+      }
+    : chainId === 9801
+      ? {
+          name: "QoreChain Vladi Mainnet",
+          rest: process.env.QORECHAIN_MAINNET_REST || "https://api.qore.host",
+          evm: process.env.QORECHAIN_MAINNET_EVM_RPC || "https://evm.qore.host",
+        }
+      : undefined;
   if (!network) throw new Error("Unsupported QoreChain network. Use chain ID 9800 or 9801.");
   const { rest: REST, evm: EVM_RPC } = network;
+  const qorelStatusUrl = process.env.QOREL_STATUS_URL;
+  const sidechainStatusUrl = process.env.QORE_SIDECHAIN_STATUS_URL;
   const probes = await Promise.all([
     readJson(`${REST}/qorechain/pqc/v1/protocol_features`),
     readJson(`${REST}/qorechain/abstractaccount/v1/config`),
@@ -77,8 +86,8 @@ export async function getNetworkFeatures(address?: string, chainId = 9800) {
     readJson(`${REST}/cosmos/circuit/v1/disable_list`),
     readJson(`${REST}/cosmos/evm/vm/v1/params`),
     // QoreScan status (placeholder – assumes /qorescan/v1/status exists)
-    QOREL_STATUS_URL ? readJson(QOREL_STATUS_URL) : Promise.resolve({ ok: false, error: "QORel status endpoint is not configured." } as Probe),
-    SIDECHAIN_STATUS_URL ? readJson(SIDECHAIN_STATUS_URL) : Promise.resolve({ ok: false, error: "Sidechain/paychain status endpoint is not configured." } as Probe),
+    qorelStatusUrl ? readJson(qorelStatusUrl) : Promise.resolve({ ok: false, error: "QORel status endpoint is not configured." } as Probe),
+    sidechainStatusUrl ? readJson(sidechainStatusUrl) : Promise.resolve({ ok: false, error: "Sidechain/paychain status endpoint is not configured." } as Probe),
     readJson(`${REST}/qorechain/amm/v1/pools`),
     readJson(`${REST}/ibc/core/channel/v1/channels`),
     readJson(`${REST}/cosmos/evm/erc20/v1/token_pairs`),
