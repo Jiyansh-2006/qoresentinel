@@ -3,6 +3,16 @@ import { Activity, CheckCircle2, CircleHelp, RefreshCw, Wifi, WifiOff } from "lu
 import { api } from "../services/api.js";
 
 type FeatureReport = Awaited<ReturnType<typeof api.getNetworkFeatures>>;
+export type NetworkFeatureFilter = "All features" | "Ready" | "Setup required" | "Unavailable";
+
+const readyStates = new Set(["verified", "enabled", "active", "available", "registry-available", "pools-found", "channels-found", "network-visible", "configured", "approved-targets-found", "wallet-login-enabled"]);
+const setupStates = new Set(["needs-account", "manual-setup", "reference", "no-pools", "no-channels", "not-registered", "operator-setup", "no-approved-targets", "paused", "inactive", "testnet-only", "disabled", "project-integration", "external-tool"]);
+
+export function getNetworkFeatureGroup(state: string): "Ready" | "Setup required" | "Unavailable" {
+  if (readyStates.has(state)) return "Ready";
+  if (setupStates.has(state)) return "Setup required";
+  return "Unavailable";
+}
 
 const stateStyle = (state: string) => {
   if (["verified", "enabled", "active", "available", "registry-available", "pools-found", "channels-found", "project-integration", "external-tool", "network-ready", "registered-or-queryable", "network-visible", "configured", "approved-targets-found", "wallet-login-enabled"].includes(state)) {
@@ -14,7 +24,13 @@ const stateStyle = (state: string) => {
   return "border-rose-500/20 bg-rose-500/5 text-rose-300";
 };
 
-export const NetworkFeatureStatus: React.FC<{ nativeAddress?: string | null; chainId?: number }> = ({ nativeAddress, chainId = 9800 }) => {
+export const NetworkFeatureStatus: React.FC<{
+  nativeAddress?: string | null;
+  chainId?: number;
+  search?: string;
+  filter?: NetworkFeatureFilter;
+  onReportChange?: (report: FeatureReport | null) => void;
+}> = ({ nativeAddress, chainId = 9800, search = "", filter = "All features", onReportChange }) => {
   const [report, setReport] = useState<FeatureReport | null>(null);
   const [address, setAddress] = useState(nativeAddress || "");
   const [loading, setLoading] = useState(false);
@@ -22,19 +38,33 @@ export const NetworkFeatureStatus: React.FC<{ nativeAddress?: string | null; cha
 
   useEffect(() => setAddress(nativeAddress || ""), [nativeAddress]);
 
-  const refresh = async () => {
+  const refresh = async (accountAddress = address, selectedChainId = chainId) => {
     setLoading(true);
     setError("");
     try {
-      setReport(await api.getNetworkFeatures(address.trim() || undefined, chainId));
+      const nextReport = await api.getNetworkFeatures(accountAddress.trim() || undefined, selectedChainId);
+      setReport(nextReport);
+      onReportChange?.(nextReport);
     } catch (err) {
+      setReport(null);
+      onReportChange?.(null);
       setError(err instanceof Error ? err.message : "Could not load network feature status.");
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { void refresh(); }, [chainId]);
+  const visibleFeatures = report?.features.filter((feature) => {
+    const matchesSearch = `${feature.label} ${feature.detail} ${feature.source ?? ""}`.toLowerCase().includes(search.trim().toLowerCase());
+    const matchesFilter = filter === "All features" || getNetworkFeatureGroup(feature.state) === filter;
+    return matchesSearch && matchesFilter;
+  }) ?? [];
+
+  useEffect(() => {
+    const nextAddress = nativeAddress || "";
+    setAddress(nextAddress);
+    void refresh(nextAddress, chainId);
+  }, [chainId, nativeAddress]);
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-5">
@@ -66,7 +96,7 @@ export const NetworkFeatureStatus: React.FC<{ nativeAddress?: string | null; cha
         </div>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {report.features.map((feature) => (
+          {visibleFeatures.map((feature) => (
             <article key={feature.id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
               <div className="flex items-start justify-between gap-3">
                 <h3 className="text-sm font-semibold text-slate-100">{feature.label}</h3>
@@ -76,6 +106,7 @@ export const NetworkFeatureStatus: React.FC<{ nativeAddress?: string | null; cha
               {feature.source && <code className="mt-3 block break-all text-[10px] text-slate-600">{feature.source}</code>}
             </article>
           ))}
+          {visibleFeatures.length === 0 && <p className="py-4 text-xs text-slate-500 md:col-span-2 xl:col-span-3">No network features match the current search and filter.</p>}
         </div>
       </>}
       {!report && !error && <div className="flex items-center gap-2 py-5 text-xs text-slate-500"><CircleHelp className="h-4 w-4" />{loading ? "Querying testnet feature endpoints…" : <><CheckCircle2 className="h-4 w-4" />Ready to check the testnet.</>}</div>}

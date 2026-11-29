@@ -74,10 +74,7 @@ export async function getNetworkFeatures(address?: string, chainId = 9800) {
     readJson(`${REST}/qorechain/pqc/v1/protocol_features`),
     readJson(`${REST}/qorechain/abstractaccount/v1/config`),
     // Asset Kit status (placeholder – assumes /asset-kit/v1/status exists)
-    readJson(`${REST}/asset-kit/v1/status`),
     // MCP server / CLI status (placeholder – assumes /mcp/v1/status exists)
-    readJson(`${REST}/mcp/v1/status`),
-    readJson(`${REST}/qorescan/v1/status`),
     readJson(`${REST}/qorechain/rdk/v1/params`),
     readJson(`${REST}/qorechain/crossvm/v1/params`),
     readJson(`${REST}/qorechain/stakingtier/v1/params`),
@@ -96,7 +93,7 @@ export async function getNetworkFeatures(address?: string, chainId = 9800) {
     address ? readJson(`${REST}/qorechain/pqc/v1/kem/${encodeURIComponent(address)}`) : Promise.resolve({ ok: false, error: "Connect a QoreChain account to inspect its QoreSeal registry entry." } as Probe),
     evmChainId(EVM_RPC, chainId),
   ]);
-  const [pqc, aa, assetKit, mcp, qorescan, rdk, crossVm, staking, lightStats, lightLicenses, circuit, evmParams, qorel, sidechain, amm, ibc, tokens, account, window, kem, evm] = probes;
+  const [pqc, aa, rdk, crossVm, staking, lightStats, lightLicenses, circuit, evmParams, qorel, sidechain, amm, ibc, tokens, account, window, kem, evm] = probes;
   // Provide safe defaults for optional address‑specific probes
   const evmWindow = window ?? { ok: false } as Probe;
   const kemProbe = kem ?? { ok: false } as Probe;
@@ -125,7 +122,7 @@ export async function getNetworkFeatures(address?: string, chainId = 9800) {
       item("rdk", "RDK rollup", rdk.ok ? "available" : "unavailable", rdk.ok ? "RDK parameters are readable from testnet; this does not mean a rollup is deployed by this app." : rdk.error || "RDK parameters unavailable.", "/qorechain/rdk/v1/params"),
       item("light-node", "Light node", lightStats.ok ? "network-visible" : "manual-setup", lightStats.ok ? `Live light-node stats are available; operator licenses: ${lightLicenses.ok ? JSON.stringify(lightLicenses.data).slice(0, 140) : "query unavailable"}. Operating/registering a node remains an operator task.` : `${lightStats.error || "Light-node stats unavailable."} A client must be operated separately and rewards require any applicable license.`, "/qorechain/lightnode/v1/stats · /qorechain/license/v1/holders/lightnode_operator"),
       item("native-contracts", crossVm.ok ? (Array.isArray(approvedNative) && approvedNative.length ? "approved-targets-found" : "no-approved-targets") : "unavailable", crossVm.ok ? `${Array.isArray(approvedNative) ? approvedNative.length : 0} governance-approved cross-VM Native target(s) reported. Contract deployment and allowlisting remain governance controlled.` : crossVm.error || "Could not query cross-VM approved targets.", "/qorechain/crossvm/v1/params"),
-      item("asset-kit", "Asset Kit", assetKit.ok ? "available" : "unavailable", assetKit.ok ? "Asset Kit service reachable" : assetKit.error || "Asset Kit status endpoint unavailable.", `${REST}/asset-kit/v1/status`),
+      item("asset-kit", "Asset Kit", "reference", "Companion asset tooling is included; the native asset module is not available as a live QoreChain service."),
       item("pop", "PQC key registration with proof of possession", account.ok ? (hasValue(account, "possession_proven") || hasValue(account, "possessionProven") ? "verified" : hasValue(account, "registered") ? "registered" : "not-registered") : "needs-account", account.ok ? JSON.stringify(account.data).slice(0, 220) : account.error || "Connect an account to check proof-of-possession registration.", "/qorechain/pqc/v1/account/{address}"),
       item("pqc-signature", "Solidity PQC signature check", evmParams.ok ? (hasPrecompile("0a01") ? "available" : "inactive") : "unavailable", evmParams.ok ? `PQC verify precompile is ${hasPrecompile("0a01") ? "active" : "inactive"}; verification requires a signature and contract call.` : evmParams.error || "Could not read active EVM precompiles.", "/cosmos/evm/vm/v1/params · 0x…0A01"),
       item("qoreseal", "QoreSeal and encryption key registry", kemProbe.ok ? "registered-or-queryable" : "needs-account", kemProbe.ok ? `QoreSeal registry responds for this account; local envelope demo available. Production encryption still needs application key lifecycle and recovery design. ${JSON.stringify(kemProbe.data).slice(0, 120)}` : kemProbe.error || "Connect an account to query the KEM registry.", "/qorechain/pqc/v1/kem/{address}"),
@@ -133,9 +130,9 @@ export async function getNetworkFeatures(address?: string, chainId = 9800) {
       item("test-tokens", "Test tokens (fUSD, fETH, fBTC)", chainId === 9800 ? (tokens.ok ? "registry-available" : "unavailable") : "testnet-only", chainId === 9800 ? (tokens.ok ? `${tokenList?.length ?? "Token"} token pair(s) found in the EVM registry. These are testnet assets only.` : tokens.error || "EVM token registry unavailable.") : "fUSD, fETH, and fBTC are testnet assets and are not listed as mainnet tokens.", "/cosmos/evm/erc20/v1/token_pairs"),
       item("cross-vm", "Cross-VM EVM to Native", crossVm.ok ? (crossVmPaused ? "paused" : "available") : "unavailable", crossVm.ok ? `Module enabled: ${String(crossVm.data?.enabled ?? "unknown")}; circuit breaker: ${crossVmPaused ? "paused" : "not paused"}; ${Array.isArray(approvedNative) ? approvedNative.length : 0} approved Native target(s). State-changing calls require wallet approval.` : crossVm.error || "Cross-VM parameters unavailable.", "/qorechain/crossvm/v1/params · /cosmos/circuit/v1/disable_list"),
       item("sidechain", "Sidechain or paychain", sidechain.ok ? "configured" : "manual-setup", sidechain.ok ? "Configured sidechain/paychain status endpoint responds. This confirms endpoint reachability only; deployment and node health are managed separately." : `${sidechain.error || "Sidechain/paychain status unavailable."} Deploy and operate it separately, then set QORE_SIDECHAIN_STATUS_URL to expose status here.`),
-      item("mcp-cli", "MCP server or Qore CLI", "project-integration", "Project integration helpers and CLI scripts are documented in the repository; they run separately from the web app."),
-      item("siwq", "Sign In with QoreChain", "wallet-login-enabled", `Wallet login uses a one-time, five-minute signed challenge bound to the address, origin, and QoreChain chain ID. EVM RPC probe: ${evm.ok ? `connected to chain ${evm.data}` : evm.error || "unavailable"}.`),
-      item("qorescan", "QoreScan", "external-tool", "QoreScan is an external explorer/audit tool; use it to independently inspect testnet addresses and transactions."),
+      item("mcp-cli", "MCP server or Qore CLI", "project-integration", "Companion commands are available in the repository; they run locally and are not network services in this app."),
+      item("siwq", "Sign In with QoreChain", evm.ok ? "wallet-login-enabled" : "unavailable", `Wallet login uses a one-time, five-minute signed challenge bound to the address, origin, and QoreChain chain ID. EVM RPC probe: ${evm.ok ? `connected to chain ${evm.data}` : evm.error || "unavailable"}.`),
+      item("qorescan", "QoreScan", "external-tool", "QoreScan is an external explorer/audit tool; use it to inspect addresses and transactions. It is not served by the chain REST API."),
     ],
   };
 }
