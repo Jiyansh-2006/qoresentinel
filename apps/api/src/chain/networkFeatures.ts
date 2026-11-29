@@ -33,6 +33,30 @@ async function evmChainId(rpc: string, expectedChainId: number): Promise<Probe> 
   }
 }
 
+export const DECLARED_NETWORK_FEATURES = [
+  "AMM pools",
+  "Asset Kit",
+  "Cross-VM, EVM to Native",
+  "EVM window (incl. scoped)",
+  "Hybrid ML-DSA-87 transactions",
+  "IBC via QORel",
+  "Light node",
+  "MCP server or qore CLI",
+  "Approved Native contracts",
+  "PQC key registration with proof of possession",
+
+  "QoreScan",
+  "QoreSeal and the encryption key registry",
+  "RDK rollup",
+  "Sidechain or paychain",
+  "Sign In With QoreChain",
+  "Smart accounts and spending rules",
+  "Solidity PQC key status",
+  "Solidity PQC signature check",
+  "Staking tiers",
+  "Test tokens fUSD, fETH, fBTC"
+];
+
 export async function getNetworkFeatures(address?: string, chainId = 9800) {
   const network = NETWORKS[chainId as keyof typeof NETWORKS];
   if (!network) throw new Error("Unsupported QoreChain network. Use chain ID 9800 or 9801.");

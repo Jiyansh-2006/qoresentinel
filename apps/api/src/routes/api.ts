@@ -8,6 +8,8 @@ import { runReview } from '../agents/orchestrator.js';
 import { logActivity } from '../services/activity.js';
 import { executeApprovedApplication } from '../services/execution.js';
 import { networkHealth, getWindowStatus } from '../chain/qorechain.js';
+import { getNetworkFeatures, DECLARED_NETWORK_FEATURES } from '../chain/networkFeatures.js';
+import { getNetworkFeatures } from '../chain/networkFeatures.js';
 
 export const api = Router();
 const applicationSchema = z.object({
@@ -51,3 +53,20 @@ api.get('/activity', (_req,res) => res.json(getActivity(50)));
 api.get('/crypto/agent', (_req,res) => res.json({ algorithm: 'ML-DSA-87 / FIPS 204', publicKey: getAgentPqcPublicKey(), keyPersistence: 'process-local demo key; configure a protected signer before production' }));
 api.get('/chain/status', async (_req,res) => { try { res.json(await networkHealth()); } catch(e) { res.status(503).json({ error: String(e) }); } });
 api.get('/chain/window/:address', async (req,res) => { try { res.json(await getWindowStatus(req.params.address)); } catch(e) { res.status(503).json({ error: e instanceof Error ? e.message : 'Unable to read window' }); } });
+
+// Return declared network feature list
+api.get('/chain/declared-features', (_req, res) => {
+  res.json({ declaredFeatures: DECLARED_NETWORK_FEATURES });
+});
+
+// Return live network feature statuses (optional address & chainId query)
+api.get('/chain/features', async (req, res) => {
+  const address = typeof req.query.address === 'string' ? req.query.address : undefined;
+  const chainId = req.query.chainId ? Number(req.query.chainId) : undefined;
+  try {
+    const result = await getNetworkFeatures(address, chainId);
+    res.json(result);
+  } catch (e) {
+    res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to retrieve network features' });
+  }
+});
