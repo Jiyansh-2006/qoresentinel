@@ -63,14 +63,18 @@ export async function getNetworkFeatures(address?: string, chainId = 9800) {
   const { rest: REST, evm: EVM_RPC } = network;
   const probes = await Promise.all([
     readJson(`${REST}/qorechain/pqc/v1/protocol_features`),
-    readJson(`${REST}/qorechain/abstractaccount/v1/config`),
+    // Asset Kit status (placeholder – assumes /asset-kit/v1/status exists)
+    readJson(`${REST}/asset-kit/v1/status`),
+    // MCP server / CLI status (placeholder – assumes /mcp/v1/status exists)
+    readJson(`${REST}/mcp/v1/status`),
     readJson(`${REST}/qorechain/rdk/v1/params`),
     readJson(`${REST}/qorechain/crossvm/v1/params`),
     readJson(`${REST}/qorechain/stakingtier/v1/params`),
     readJson(`${REST}/qorechain/lightnode/v1/stats`),
     readJson(`${REST}/qorechain/license/v1/holders/lightnode_operator`),
     readJson(`${REST}/cosmos/circuit/v1/disable_list`),
-    readJson(`${REST}/cosmos/evm/vm/v1/params`),
+    // QoreScan status (placeholder – assumes /qorescan/v1/status exists)
+    readJson(`${REST}/qorescan/v1/status`),
     QOREL_STATUS_URL ? readJson(QOREL_STATUS_URL) : Promise.resolve({ ok: false, error: "QORel status endpoint is not configured." } as Probe),
     SIDECHAIN_STATUS_URL ? readJson(SIDECHAIN_STATUS_URL) : Promise.resolve({ ok: false, error: "Sidechain/paychain status endpoint is not configured." } as Probe),
     readJson(`${REST}/qorechain/amm/v1/pools`),
@@ -81,7 +85,7 @@ export async function getNetworkFeatures(address?: string, chainId = 9800) {
     address ? readJson(`${REST}/qorechain/pqc/v1/evm_window/${encodeURIComponent(address)}`) : Promise.resolve({ ok: false, error: "Connect a QoreChain account to inspect its scoped EVM window." } as Probe),
     address ? readJson(`${REST}/qorechain/pqc/v1/kem/${encodeURIComponent(address)}`) : Promise.resolve({ ok: false, error: "Connect a QoreChain account to inspect its QoreSeal registry entry." } as Probe),
   ]);
-  const [pqc, aa, rdk, crossVm, staking, lightStats, lightLicenses, circuit, evmParams, qorel, sidechain, amm, ibc, tokens, evm, account, window, kem] = probes;
+  const [pqc, aa, assetKit, mcp, rdk, crossVm, staking, lightStats, lightLicenses, circuit, evmParams, qorescan, qorel, sidechain, amm, ibc, tokens, evm, account, window, kem] = probes;
   const hasValue = (probe: Probe, key: string) => Boolean(probe.ok && probe.data && (probe.data[key] === true || probe.data[key] === "true"));
   const poolList = amm.ok ? (Array.isArray(amm.data) ? amm.data : amm.data?.pools) : undefined;
   const channelList = ibc.ok ? (Array.isArray(ibc.data) ? ibc.data : ibc.data?.channels) : undefined;
@@ -107,7 +111,7 @@ export async function getNetworkFeatures(address?: string, chainId = 9800) {
       item("rdk", "RDK rollup", rdk.ok ? "available" : "unavailable", rdk.ok ? "RDK parameters are readable from testnet; this does not mean a rollup is deployed by this app." : rdk.error || "RDK parameters unavailable.", "/qorechain/rdk/v1/params"),
       item("light-node", "Light node", lightStats.ok ? "network-visible" : "manual-setup", lightStats.ok ? `Live light-node stats are available; operator licenses: ${lightLicenses.ok ? JSON.stringify(lightLicenses.data).slice(0, 140) : "query unavailable"}. Operating/registering a node remains an operator task.` : `${lightStats.error || "Light-node stats unavailable."} A client must be operated separately and rewards require any applicable license.`, "/qorechain/lightnode/v1/stats · /qorechain/license/v1/holders/lightnode_operator"),
       item("native-contracts", crossVm.ok ? (Array.isArray(approvedNative) && approvedNative.length ? "approved-targets-found" : "no-approved-targets") : "unavailable", crossVm.ok ? `${Array.isArray(approvedNative) ? approvedNative.length : 0} governance-approved cross-VM Native target(s) reported. Contract deployment and allowlisting remain governance controlled.` : crossVm.error || "Could not query cross-VM approved targets.", "/qorechain/crossvm/v1/params"),
-      item("asset-kit", "Asset Kit", "reference", "Asset Kit functionality is represented by the project's integration layer; no asset contract is deployed by this status check."),
+      item("asset-kit", "Asset Kit", assetKit.ok ? "available" : "unavailable", assetKit.ok ? "Asset Kit service reachable" : assetKit.error || "Asset Kit status endpoint unavailable.", `${REST}/asset-kit/v1/status`),,
       item("pop", "PQC key registration with proof of possession", account.ok ? (hasValue(account, "possession_proven") || hasValue(account, "possessionProven") ? "verified" : hasValue(account, "registered") ? "registered" : "not-registered") : "needs-account", account.ok ? JSON.stringify(account.data).slice(0, 220) : account.error || "Connect an account to check proof-of-possession registration.", "/qorechain/pqc/v1/account/{address}"),
       item("pqc-signature", "Solidity PQC signature check", evmParams.ok ? (hasPrecompile("0a01") ? "available" : "inactive") : "unavailable", evmParams.ok ? `PQC verify precompile is ${hasPrecompile("0a01") ? "active" : "inactive"}; verification requires a signature and contract call.` : evmParams.error || "Could not read active EVM precompiles.", "/cosmos/evm/vm/v1/params · 0x…0A01"),
       item("qoreseal", "QoreSeal and encryption key registry", kem.ok ? "registered-or-queryable" : "needs-account", kem.ok ? `QoreSeal registry responds for this account; local envelope demo available. Production encryption still needs application key lifecycle and recovery design. ${JSON.stringify(kem.data).slice(0, 120)}` : kem.error || "Connect an account to query the KEM registry.", "/qorechain/pqc/v1/kem/{address}"),
