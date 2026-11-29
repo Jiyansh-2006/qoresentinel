@@ -9,7 +9,7 @@ import { logActivity } from '../services/activity.js';
 import { executeApprovedApplication } from '../services/execution.js';
 import { networkHealth, getWindowStatus } from '../chain/qorechain.js';
 import { getNetworkFeatures, DECLARED_NETWORK_FEATURES } from '../chain/networkFeatures.js';
-import { getNetworkFeatures } from '../chain/networkFeatures.js';
+
 
 export const api = Router();
 const applicationSchema = z.object({
